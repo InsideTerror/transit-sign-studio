@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transit Sign Studio</title>
-<meta name="claude:search" content="A metro and railway signage designer in English. Build lines and stations, pick the current station and direction, and the app draws strip route maps, station name boards, platform signs, in-train next-station displays, vertical route maps and wayfinding signs. Export PNG, SVG or a ZIP of every sign. Similar to a rail map generator or transit sign maker.">
+<meta name="claude:search" content="A metro and railway signage designer in English. Build lines and stations, pick the current station and direction, and the app draws strip route maps, station name boards, platform signs, in-train next-station displays, vertical route maps, wayfinding signs and line or network overviews, with metro, tram, bus, rail and ferry transfers. Export PNG, SVG or a ZIP of every sign. Similar to a rail map generator or transit sign maker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Overpass:wght@400;600;700&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -75,6 +75,9 @@ input[type=color]{width:48px;height:40px;padding:2px;border:1px solid var(--rule
 .ops button{width:32px;height:30px;border:0;border-radius:6px;background:var(--panel);font-size:15px;line-height:1}
 .ops button:hover{background:var(--rule)}
 .more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:6px 4px 2px}
+.xfed{grid-column:1/-1}
+.xfrow{display:grid;grid-template-columns:minmax(90px,110px) minmax(0,1fr) 48px 34px;gap:6px;margin-bottom:6px;align-items:center}
+.xfrow .btn{min-height:40px;padding:0}
 .ck{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;color:var(--ink);font-weight:500;margin:0}
 .ck input{width:20px;height:20px;accent-color:var(--acc)}
 .hint{font-size:13px;color:var(--soft);margin:6px 0 0}
@@ -162,24 +165,31 @@ const SIGNS=[
  {id:'platform',name:'Platform',ic:'<rect x="2" y="3" width="7" height="7" fill="currentColor"/><path d="M12 6h8M5 13v7M10 15h9M10 19h7" stroke="currentColor" stroke-width="2"/>'},
  {id:'screen',name:'Train display',ic:'<rect x="1" y="4" width="20" height="14" rx="3" fill="currentColor"/><path d="M4 10h10" stroke="var(--bg)" stroke-width="3"/>'},
  {id:'vertical',name:'Vertical map',ic:'<path d="M7 2v18" stroke="currentColor" stroke-width="3"/><circle cx="7" cy="5" r="2.5" fill="currentColor"/><circle cx="7" cy="11" r="2.5" fill="currentColor"/><circle cx="7" cy="17" r="2.5" fill="currentColor"/><path d="M12 5h7M12 11h6M12 17h7" stroke="currentColor" stroke-width="2"/>'},
- {id:'way',name:'Wayfinding',ic:'<path d="M2 8h10V4l8 7-8 7v-4H2z" fill="currentColor"/>'}
+ {id:'way',name:'Wayfinding',ic:'<path d="M2 8h10V4l8 7-8 7v-4H2z" fill="currentColor"/>'},
+ {id:'overview',name:'Overview',ic:'<path d="M4 3v16" stroke="currentColor" stroke-width="3"/><path d="M8 5h5M8 11h5M8 17h5" stroke="currentColor" stroke-width="2"/><rect x="15" y="3" width="5" height="4" rx="1" fill="currentColor"/><rect x="15" y="9" width="5" height="4" rx="1" fill="currentColor"/>'}
 ];
+const MODES={metro:{n:'Metro',c:'#0b6fc4'},tram:{n:'Tram',c:'#d7262f'},bus:{n:'Bus',c:'#8e44a8'},rail:{n:'Rail',c:'#12924d'},ferry:{n:'Ferry',c:'#00a3ad'},airport:{n:'Airport',c:'#5b6168'},other:{n:'Other',c:'#5b6168'}};
 const DIRS=[-90,-45,0,45,90,135,180,225];
-const DEF_OPT={theme:'light',font:'Barlow',badge:'round',sub:true,codes:true,autoCodes:true,grey:true,spacing:120,angle:45,platform:'2',nextN:6,status:'next',door:'left',exit:'Exit A  City Hall, Civic Centre',arrows:{},scale:2};
+const DEF_OPT={theme:'light',font:'Barlow',badge:'round',sub:true,codes:true,autoCodes:true,grey:true,spacing:120,angle:45,platform:'2',nextN:6,status:'next',door:'left',exit:'Exit A  City Hall, Civic Centre',arrows:{},scale:2,ovAll:false};
 
 function sample(){
- const mk=(name,short,prefix,color,sts)=>({id:uid(),name,short,prefix,color,stations:sts.map(s=>{const [n,sub='',extra='']=s.split('|');return{id:uid(),name:n,sub,code:'',extra,closed:false}})});
- const red=mk('Red Line','1','R','#d7262f',['Northgate||Bus Station','Elm Park|for General Hospital','Kingsbridge','Union Square','City Hall|Civic Centre','Riverside','Market Street','Harbourfront|Ferry Terminal|Ferry','Southport||Regional Rail']);
+ const X={'Northgate':[['bus','211, 215, 240']],'Harbourfront':[['ferry','F1, F2']],'Southport':[['rail','R4, R5']],'City Hall':[['tram','47, 48, 49'],['bus','211']],'Union Square':[['tram','12'],['bus','7, 140']],'Airport':[['airport','Airport Express']],'Central':[['rail','R1, R2, R4'],['bus','N3']],'Museum':[['tram','47']]};
+ const mk=(name,short,prefix,color,sts)=>({id:uid(),name,short,prefix,color,stations:sts.map(s=>{const [n,sub='']=s.split('|');const xf=color==='#d7262f'||!['City Hall','Union Square'].includes(n)?(X[n]||[]).map(([mode,lines])=>({mode,lines,color:MODES[mode].c})):[];return{id:uid(),name:n,sub,code:'',xf,closed:false}})});
+ const red=mk('Red Line','1','R','#d7262f',['Northgate','Elm Park|for General Hospital','Kingsbridge','Union Square','City Hall|Civic Centre','Riverside','Market Street','Harbourfront|Ferry Terminal','Southport']);
  const blue=mk('Blue Line','2','B','#0b6fc4',['Westfield','Oak Hill','Museum|Natural History Museum','Union Square','Central','Riverside','Lakeside','Eastgate']);
- const green=mk('Green Line','3','G','#12924d',['Airport|Terminals 1 and 2|Airport Express','Fairview','Central','City Hall|Civic Centre','University','Parkway']);
+ const green=mk('Green Line','3','G','#12924d',['Airport|Terminals 1 and 2','Fairview','Central','City Hall|Civic Centre','University','Parkway']);
  return {id:uid(),name:'Harbour City Metro',lines:[red,blue,green],sel:{line:red.id,cur:red.stations[4].id,rev:false},sign:'strip',opt:{...DEF_OPT,arrows:{}}};
 }
-function blank(){const l={id:uid(),name:'Line 1',short:'1',prefix:'L',color:'#0b6fc4',stations:['First Station','Second Station','Third Station'].map(n=>({id:uid(),name:n,sub:'',code:'',extra:'',closed:false}))};return{id:uid(),name:'Untitled network',lines:[l],sel:{line:l.id,cur:l.stations[0].id,rev:false},sign:'strip',opt:{...DEF_OPT,arrows:{}}}}
+function blank(){const l={id:uid(),name:'Line 1',short:'1',prefix:'L',color:'#0b6fc4',stations:['First Station','Second Station','Third Station'].map(n=>({id:uid(),name:n,sub:'',code:'',xf:[],closed:false}))};return{id:uid(),name:'Untitled network',lines:[l],sel:{line:l.id,cur:l.stations[0].id,rev:false},sign:'strip',opt:{...DEF_OPT,arrows:{}}}}
+function fixXf(s){
+ if(Array.isArray(s.xf))return s.xf.filter(g=>g&&typeof g==='object').map(g=>{const mode=MODES[g.mode]?g.mode:'other';return{mode,lines:String(g.lines||''),color:/^#[0-9a-f]{6}$/i.test(g.color)?g.color:MODES[mode].c}});
+ return String(s.extra||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const mode=/ferry/i.test(x)?'ferry':/airport/i.test(x)?'airport':/rail|train/i.test(x)?'rail':/bus/i.test(x)?'bus':/tram/i.test(x)?'tram':'other';return{mode,lines:x,color:MODES[mode].c}});
+}
 function fix(p){
  if(!p||!Array.isArray(p.lines)||!p.lines.length) throw new Error('No lines found in this file.');
  p.id=p.id||uid();p.name=String(p.name||'Imported network');
- p.lines=p.lines.map(l=>({id:String(l.id||uid()),name:String(l.name||'Line'),short:String(l.short??'1').slice(0,4),prefix:String(l.prefix??''),color:/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'#0b6fc4',stations:(Array.isArray(l.stations)?l.stations:[]).map(s=>({id:String(s.id||uid()),name:String(s.name||'Station'),sub:String(s.sub||''),code:String(s.code||''),extra:String(s.extra||''),closed:!!s.closed}))}));
- p.lines.forEach(l=>{if(!l.stations.length)l.stations.push({id:uid(),name:'Station',sub:'',code:'',extra:'',closed:false})});
+ p.lines=p.lines.map(l=>({id:String(l.id||uid()),name:String(l.name||'Line'),short:String(l.short??'1').slice(0,4),prefix:String(l.prefix??''),color:/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'#0b6fc4',stations:(Array.isArray(l.stations)?l.stations:[]).map(s=>({id:String(s.id||uid()),name:String(s.name||'Station'),sub:String(s.sub||''),code:String(s.code||''),xf:fixXf(s),closed:!!s.closed}))}));
+ p.lines.forEach(l=>{if(!l.stations.length)l.stations.push({id:uid(),name:'Station',sub:'',code:'',xf:[],closed:false})});
  p.sel=p.sel||{};if(!p.lines.find(l=>l.id===p.sel.line))p.sel.line=p.lines[0].id;p.sel.rev=!!p.sel.rev;
  p.sign=SIGNS.find(s=>s.id===p.sign)?p.sign:'strip';
  p.opt={...DEF_OPT,...(p.opt||{})};p.opt.arrows=p.opt.arrows||{};
@@ -205,11 +215,16 @@ function route(){
 }
 function code(st,L){return st.code||(S.opt.autoCodes?(L.prefix||'')+String(st.i+1).padStart(2,'0'):'')}
 function xfers(st,L){
- const k=norm(st.name),out=[];
- for(const l of S.lines)if(l.id!==L.id&&l.stations.some(s=>norm(s.name)===k&&!s.closed))out.push({line:l});
- String(st.extra||'').split(',').map(s=>s.trim()).filter(Boolean).forEach(e=>out.push({ext:e}));
- return out;
+ const k=norm(st.name),lines=[],seen=new Map();
+ for(const l of S.lines)if(l.id!==L.id&&l.stations.some(s=>norm(s.name)===k&&!s.closed))lines.push(l);
+ for(const l of S.lines)for(const s of l.stations){if(norm(s.name)!==k)continue;
+  for(const g of s.xf||[]){const mode=MODES[g.mode]?g.mode:'other',color=g.color||MODES[mode].c,key=mode+color;
+   if(!seen.has(key))seen.set(key,{mode,color,labels:[]});const grp=seen.get(key);
+   String(g.lines||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!grp.labels.includes(x))grp.labels.push(x)})}}
+ const order=Object.keys(MODES),groups=[...seen.values()].filter(g=>g.labels.length).sort((a,b)=>order.indexOf(a.mode)-order.indexOf(b.mode));
+ return{lines,groups,any:lines.length+groups.length>0};
 }
+const xsum=x=>[...x.lines.map(l=>l.name),...x.groups.map(g=>MODES[g.mode].n+' '+g.labels.join(', '))].join('; ');
 function badge(l,x,cy,h,o={}){
  const t=l.short||'?',fs=h*.58,m=tw(t,fs,700);let w=h;
  if(S.opt.badge==='pill'||m>h*.7)w=Math.max(h,m+h*.6);if(S.opt.badge==='pill')w=Math.max(w,h*1.5);
@@ -217,15 +232,40 @@ function badge(l,x,cy,h,o={}){
  const bg=o.inv?'#ffffff':l.color,fg=o.inv?l.color:onC(l.color);
  return{w,s:`<g data-line="${esc(l.id)}"${o.op!=null?` opacity="${o.op}"`:''}><rect x="${r(x0)}" y="${r(cy-h/2)}" width="${r(w)}" height="${r(h)}" rx="${r(rx)}" fill="${bg}"/>${T(x0+w/2,cy+fs*.36,t,fs,{w:700,fill:fg,a:'middle'})}</g>`};
 }
-function extb(label,x,cy,h,o={}){
- const fs=h*.5,w=tw(label,fs,600)+h*.7,x0=o.a==='end'?x-w:o.a==='middle'?x-w/2:x;
- return{w,s:`<g${o.op!=null?` opacity="${o.op}"`:''}><rect x="${r(x0)}" y="${r(cy-h/2)}" width="${r(w)}" height="${r(h)}" rx="${r(h*.22)}" fill="#5b6168"/>${T(x0+w/2,cy+fs*.36,label,fs,{w:600,fill:'#ffffff',a:'middle'})}</g>`};
+const GLY={
+ metro:(g)=>T(12,17.8,'M',16,{w:700,fill:g,a:'middle'}),
+ tram:(g,b)=>`<path d="M8 3h8M12 3v2.6" stroke="${g}" stroke-width="1.8" fill="none"/><rect x="5" y="5.5" width="14" height="13" rx="3" fill="${g}"/><rect x="7" y="8" width="10" height="4.6" fill="${b}"/><circle cx="9" cy="15.4" r="1.1" fill="${b}"/><circle cx="15" cy="15.4" r="1.1" fill="${b}"/><path d="M8.5 18.5l-2 3M15.5 18.5l2 3" stroke="${g}" stroke-width="1.8" fill="none"/>`,
+ bus:(g,b)=>`<rect x="4.5" y="3.5" width="15" height="14.5" rx="3" fill="${g}"/><rect x="6.5" y="6" width="11" height="5.5" fill="${b}"/><circle cx="8.5" cy="15" r="1.2" fill="${b}"/><circle cx="15.5" cy="15" r="1.2" fill="${b}"/><rect x="6" y="17.5" width="3" height="3" rx="1" fill="${g}"/><rect x="15" y="17.5" width="3" height="3" rx="1" fill="${g}"/>`,
+ rail:(g,b)=>`<rect x="5" y="3" width="14" height="15" rx="4.5" fill="${g}"/><rect x="7" y="6" width="10" height="5" rx="1" fill="${b}"/><circle cx="9" cy="14.5" r="1.3" fill="${b}"/><circle cx="15" cy="14.5" r="1.3" fill="${b}"/><path d="M8.5 18l-2.5 3.5M15.5 18l2.5 3.5" stroke="${g}" stroke-width="1.8" fill="none"/>`,
+ ferry:(g)=>`<path d="M3 14.5h18l-2.5 5h-13z" fill="${g}"/><rect x="7" y="9" width="10" height="4.5" fill="${g}"/><rect x="10.5" y="5" width="3" height="4" fill="${g}"/>`,
+ airport:(g)=>`<path d="M21 15v-2l-7.5-4.7V3.5a1.5 1.5 0 0 0-3 0v4.8L3 13v2l7.5-2.4v4.8L8.5 19v1.5L12 19.5l3.5 1V19l-2-1.6v-4.8z" fill="${g}"/>`,
+ other:(g)=>`<circle cx="12" cy="12" r="5" fill="${g}"/>`
+};
+const tileC=()=>{const t=th();return{tile:t.ink,glyph:t.bg}};
+function pict(mode,x,cy,h,c){return `<g transform="translate(${r(x)} ${r(cy-h/2)}) scale(${Math.round(h/24*1000)/1000})"><rect width="24" height="24" rx="5" fill="${c.tile}"/>${(GLY[mode]||GLY.other)(c.glyph,c.tile)}</g>`}
+const chipW=(lb,h)=>Math.max(h,tw(lb,h*.56,700)+h*.5);
+function chip(lb,color,x,cy,h){const w=chipW(lb,h),fs=h*.56;return `<rect x="${r(x)}" y="${r(cy-h/2)}" width="${r(w)}" height="${r(h)}" rx="${r(h*.22)}" fill="${color}"/>`+T(x+w/2,cy+fs*.36,lb,fs,{w:700,fill:onC(color),a:'middle'})}
+function tokens(xf,h,c){
+ const out=[];
+ xf.lines.forEach((l,i)=>out.push({w:badge(l,0,0,h).w,brk:i===0,d:(x,cy)=>badge(l,x,cy,h).s}));
+ xf.groups.forEach(g=>{out.push({w:h,brk:true,icon:true,d:(x,cy)=>pict(g.mode,x,cy,h,c)});g.labels.forEach(lb=>out.push({w:chipW(lb,h),d:(x,cy)=>chip(lb,g.color,x,cy,h)}))});
+ return out;
 }
-const item=(it,x,cy,h,o)=>it.line?badge(it.line,x,cy,h,o):extb(it.ext,x,cy,h,o);
-function xrow(items,x,cy,h,a='start',op){
- const g=6,ws=items.map(it=>item(it,0,cy,h).w),tot=ws.reduce((p,v)=>p+v,0)+g*Math.max(0,items.length-1);
- let cx=a==='end'?x-tot:a==='middle'?x-tot/2:x,s='';
- items.forEach((it,i)=>{s+=item(it,cx,cy,h,{op}).s;cx+=ws[i]+g});return{s,w:tot};
+function flow(xf,o){
+ const{x,y,h,maxW=1e9,a='start',brk=false,op,c=tileC()}=o,gap=Math.max(3,h*.16),gg=brk?gap:h*.55,lh=h+Math.max(4,h*.22),rows=[];let cur=[];
+ const wid=row=>row.reduce((s,t,i)=>s+(i?(t.brk?gg:gap):0)+t.w,0);
+ const tk=tokens(xf,h,c);
+ tk.forEach((t,ti)=>{
+  let grp=[t];if(t.icon&&!brk)for(let j=ti+1;j<tk.length&&!tk[j].brk;j++)grp.push(tk[j]);
+  const fresh=wid(grp)<=maxW&&cur.length&&wid([...cur,...grp])>maxW;
+  if(cur.length&&((brk&&t.brk)||fresh||wid([...cur,t])>maxW)){let carry=[];if(!t.brk&&cur.length>1&&cur[cur.length-1].icon)carry=[cur.pop()];rows.push(cur);cur=carry}
+  cur.push(t);
+ });
+ if(cur.length)rows.push(cur);
+ let s='',mw=0;
+ rows.forEach((row,i)=>{const w=wid(row);mw=Math.max(mw,w);let cx=a==='end'?x-w:a==='middle'?x-w/2:x;const cy=y+i*lh+h/2;row.forEach((t,j)=>{if(j)cx+=t.brk?gg:gap;s+=t.d(cx,cy);cx+=t.w})});
+ if(op!=null&&s)s=`<g opacity="${op}">${s}</g>`;
+ return{s,w:mw,h:rows.length?rows.length*lh-(lh-h):0};
 }
 function arrow(cx,cy,size,deg,fill){return `<g transform="translate(${r(cx)} ${r(cy)}) rotate(${deg}) scale(${r(size/64*100)/100})"><path d="M-30 -8 H4 V-26 L31 0 L4 26 V8 H-30 Z" fill="${fill}"/></g>`}
 const hit=(x,y,w,h)=>`<rect x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" fill="#000000" opacity="0"/>`;
@@ -243,8 +283,9 @@ function signStrip(){
  const subH=o.sub&&arr.some(s=>s.sub)?22:0;let mx=0;
  arr.forEach((s,i)=>{mx=Math.max(mx,tw(s.name,i===c?nfs*1.12:nfs,700),subH?tw(s.sub,sfs,500):0)});
  const nameH=deg<15?44+subH:mx*Math.sin(a)+subH*Math.cos(a)+44;
- const ty=hd+24+nameH,xfs=arr.map(s=>xfers(s,L)),mxx=Math.max(0,...xfs.map(x=>x.length));
- const H=Math.round(ty+30+(o.codes?34:12)+mxx*34+24),X=i=>padL+i*gap,oc=onC(L.color);
+ const ty=hd+24+nameH,xfs=arr.map(s=>xfers(s,L)),fo={h:26,maxW:gap-8,a:'middle',brk:true};
+ const fh=Math.max(0,...xfs.map(x=>flow(x,{...fo,x:0,y:0}).h));
+ const H=Math.round(ty+30+(o.codes?34:12)+fh+24),X=i=>padL+i*gap,oc=onC(L.color);
  let s=`<rect width="${W}" height="${H}" fill="${t.bg}"/><rect width="${W}" height="${hd}" fill="${L.color}"/>`;
  const b=badge(L,40,hd/2,58,{inv:true});s+=b.s+T(40+b.w+18,hd/2+11,L.name,32,{w:700,fill:oc});
  if(c<n-1){s+=T(W-40,hd/2-8,'Towards',18,{w:500,fill:oc,op:.85,a:'end'})+T(W-40,hd/2+26,term.name,fit(term.name,34,W*.4,700),{w:700,fill:oc,a:'end'})}
@@ -254,22 +295,22 @@ function signStrip(){
  if(c<n-1){const ax=X(n-1)+40;s+=`<line x1="${X(c)}" y1="${r(ty)}" x2="${ax+2}" y2="${r(ty)}" stroke="${L.color}" stroke-width="14"/><polygon points="${ax},${r(ty-20)} ${ax+30},${r(ty)} ${ax},${r(ty+20)}" fill="${L.color}"/>`}
  arr.forEach((st,i)=>{
   const x=X(i),p=i<c&&o.grey,cur=i===c,xf=xfs[i],dim=p||st.closed,col=dim?t.muted:L.color,ink=dim?t.muted:t.ink;
-  let g=`<g data-st="${esc(st.id)}">`+hit(x-gap/2,hd,gap,H-hd)+dot(x,ty,st,cur,xf.some(q=>q.line),col,t);
+  let g=`<g data-st="${esc(st.id)}">`+hit(x-gap/2,hd,gap,H-hd)+dot(x,ty,st,cur,xf.any,col,t);
   const fs=cur?nfs*1.12:nfs,w=cur?700:600,sub=subH&&st.sub;
   if(deg<15){g+=T(x,ty-30-subH,st.name,fit(st.name,fs,gap-8,w),{w,fill:cur?t.ink:ink,a:'middle'});if(sub)g+=T(x,ty-30,st.sub,fit(st.sub,sfs,gap-8,500),{w:500,fill:dim?t.muted:t.soft,a:'middle'})}
   else{const ox=x-4-subH*Math.sin(a),oy=ty-30-subH*Math.cos(a);g+=`<g transform="translate(${r(ox)} ${r(oy)}) rotate(${-deg})">`+T(0,0,st.name,fs,{w,fill:cur?t.ink:ink})+(sub?T(0,subH,st.sub,sfs,{w:500,fill:dim?t.muted:t.soft}):'')+'</g>'}
-  let y=ty+36;if(o.codes){const cd=code(st,L);if(cd)g+=T(x,ty+44,cd,16,{w:700,fill:dim?t.muted:t.soft,a:'middle'});y=ty+58}
-  xf.forEach((it,k)=>{g+=item(it,x,y+k*34+13,26,{a:'middle',op:dim?.4:null}).s});
+  let y=ty+30;if(o.codes){const cd=code(st,L);if(cd)g+=T(x,ty+44,cd,16,{w:700,fill:dim?t.muted:t.soft,a:'middle'});y=ty+56}
+  g+=flow(xf,{...fo,x,y,op:dim?.4:null}).s;
   s+=g+'</g>';
  });
  return{W,H,s};
 }
 function signBoard(){
- const{L,arr,c}=route(),t=th(),o=S.opt,W=1200,H=420,st=arr[c],oc=onC(L.color);
+ const{L,arr,c}=route(),t=th(),o=S.opt,W=1200,H=420,st=arr[c],oc=onC(L.color),xf=xfers(st,L);
  let s=`<rect width="${W}" height="${H}" fill="${t.bg}"/><rect width="${W}" height="14" fill="${L.color}"/>`;
- const row=xrow([{line:L},...xfers(st,L)],W-60,96,60,'end');s+=row.s;let rw=row.w;
+ const fl=flow({lines:[L,...xf.lines],groups:xf.groups},{x:W-60,y:48,h:50,maxW:560,a:'end'});s+=fl.s;let rw=fl.w;
  const cd=o.codes?code(st,L):'';
- if(cd){const cw=tw(cd,40,700)+48;s+=`<rect x="${W-60-cw}" y="150" width="${r(cw)}" height="64" rx="10" fill="none" stroke="${L.color}" stroke-width="4"/>`+T(W-60-cw/2,196,cd,40,{w:700,a:'middle'});rw=Math.max(rw,cw)}
+ if(cd){const cw=tw(cd,36,700)+44,cy=Math.max(150,48+fl.h+22);s+=`<rect x="${r(W-60-cw)}" y="${cy}" width="${r(cw)}" height="58" rx="10" fill="none" stroke="${L.color}" stroke-width="4"/>`+T(W-60-cw/2,cy+42,cd,36,{w:700,a:'middle'});rw=Math.max(rw,cw)}
  const max=W-120-rw-40,hasSub=o.sub&&st.sub;
  s+=T(60,hasSub?190:220,st.name,fit(st.name,124,max,700),{w:700});
  if(hasSub)s+=T(60,256,st.sub,fit(st.sub,46,max,500),{w:500,fill:t.soft});
@@ -287,7 +328,10 @@ function signPlatform(){
  const{L,arr,c,term}=route(),t=th(),o=S.opt,W=1100,hd=180,rowH=o.sub?74:62;
  const next=arr.slice(c+1).filter(s=>!s.closed),N=Math.max(2,+o.nextN);let list=next,more=0;
  if(next.length>N){list=next.slice(0,N-1);more=next.length-N;list.push(next[next.length-1])}
- const gapE=more?rowH*.7:0,H=Math.round(hd+(list.length?70+list.length*rowH+gapE+24:130));
+ const last=list.length-1,gapE=more?rowH*.7:0,fo={h:32,maxW:430,a:'end'};
+ const rows=list.map(st=>{const xf=xfers(st,L),fh=flow(xf,{...fo,x:0,y:0}).h;return{st,xf,rh:Math.max(rowH,fh+18)}});
+ let yy=hd+70;rows.forEach((rw,i)=>{if(i===last)yy+=gapE;rw.cy=yy+rw.rh/2;yy+=rw.rh});
+ const H=Math.round(list.length?yy+24:hd+130);
  let s=`<rect width="${W}" height="${H}" fill="${t.bg}"/><rect width="${W}" height="${hd}" fill="#1b1d20"/><rect width="${hd}" height="${hd}" fill="${L.color}"/>`;
  const oc=onC(L.color),pn=String(o.platform||'');
  s+=T(hd/2,44,'Platform',22,{w:600,fill:oc,a:'middle'})+T(hd/2,140,pn,fit(pn,92,hd-24,700),{w:700,fill:oc,a:'middle'});
@@ -296,79 +340,119 @@ function signPlatform(){
  else s+=T(hd+44,140,'Terminates here. Please do not board.',fit('Terminates here. Please do not board.',36,W-hd-90,700),{w:700,fill:'#ffffff'});
  if(!list.length)return{W,H,s};
  s+=T(60,hd+48,'Calling at',22,{w:600,fill:t.soft});
- const cy=i=>hd+70+i*rowH+rowH/2+(i===list.length-1?gapE:0),last=list.length-1;
- if(more){s+=`<line x1="80" y1="${r(cy(0))}" x2="80" y2="${r(cy(last-1))}" stroke="${L.color}" stroke-width="10"/><line x1="80" y1="${r(cy(last-1))}" x2="80" y2="${r(cy(last))}" stroke="${L.color}" stroke-width="10" stroke-dasharray="6 8"/>`+T(116,r((cy(last-1)+cy(last))/2+7),`${more} more ${more===1?'stop':'stops'}`,19,{w:500,fill:t.soft})}
+ const cy=i=>rows[i].cy;
+ if(more){s+=(last>1?`<line x1="80" y1="${r(cy(0))}" x2="80" y2="${r(cy(last-1))}" stroke="${L.color}" stroke-width="10"/>`:'')+`<line x1="80" y1="${r(cy(last-1))}" x2="80" y2="${r(cy(last))}" stroke="${L.color}" stroke-width="10" stroke-dasharray="6 8"/>`+T(116,r((cy(last-1)+rows[last-1].rh/2+cy(last)-rows[last].rh/2)/2+7),`${more} more ${more===1?'stop':'stops'}`,19,{w:500,fill:t.soft})}
  else if(last>0)s+=`<line x1="80" y1="${r(cy(0))}" x2="80" y2="${r(cy(last))}" stroke="${L.color}" stroke-width="10"/>`;
- list.forEach((st,i)=>{
-  const y=cy(i),xf=xfers(st,L),xr=xrow(xf,W-40,y,32,'end'),isT=i===last;
-  let g=`<g data-st="${esc(st.id)}">`+hit(40,y-rowH/2,W-80,rowH)+(isT?`<circle cx="80" cy="${r(y)}" r="14" fill="${L.color}"/>`:`<circle cx="80" cy="${r(y)}" r="9" fill="${t.bg}" stroke="${L.color}" stroke-width="5"/>`);
-  const max=W-170-xr.w-30,fs=fit(st.name,30,max*(o.sub&&st.sub?.7:1),isT?700:600),nw=tw(st.name,fs,isT?700:600);
+ rows.forEach(({st,xf,rh,cy:y},i)=>{
+  const isT=i===last,fh=flow(xf,{...fo,x:0,y:0}).h,fl=flow(xf,{...fo,x:W-40,y:y-fh/2});
+  let g=`<g data-st="${esc(st.id)}">`+hit(40,y-rh/2,W-80,rh)+(isT?`<circle cx="80" cy="${r(y)}" r="14" fill="${L.color}"/>`:`<circle cx="80" cy="${r(y)}" r="9" fill="${t.bg}" stroke="${L.color}" stroke-width="5"/>`);
+  const max=W-170-fl.w-30,fs=fit(st.name,30,max*(o.sub&&st.sub?.7:1),isT?700:600),nw=tw(st.name,fs,isT?700:600);
   g+=T(116,y+10,st.name,fs,{w:isT?700:600});
   if(o.sub&&st.sub)g+=T(116+nw+14,y+9,st.sub,fit(st.sub,20,max-nw-14,500),{w:500,fill:t.soft});
-  s+=g+xr.s+'</g>';
+  s+=g+fl.s+'</g>';
  });
  return{W,H,s};
 }
 function signScreen(){
- const{L,arr,c,term}=route(),o=S.opt,W=1280,H=540,st=arr[c],oc=onC(L.color),n=arr.length;
+ const{L,arr,c,term}=route(),o=S.opt,W=1280,H=540,st=arr[c],oc=onC(L.color),n=arr.length,sc={tile:'#ffffff',glyph:'#0d0f12'};
  let s=`<rect width="${W}" height="${H}" rx="22" fill="#0d0f12"/><rect x="14" y="14" width="${W-28}" height="80" rx="12" fill="${L.color}"/>`;
  const b=badge(L,34,54,50,{inv:true});s+=b.s+T(34+b.w+16,64,L.name,28,{w:600,fill:oc});
  s+=T(W-40,64,c<n-1?`to ${term.name}`:'Terminus',fit(`to ${term.name}`,30,W/2,700),{w:700,fill:oc,a:'end'});
  const lab={next:'Next station',arrive:'Now arriving at',at:'This station is'}[o.status]||'Next station';
- const xf=xfers(st,L),colW=xf.length?380:0,max=W-120-colW;
+ const xf=xfers(st,L),colW=xf.any?420:0,max=W-120-colW;
  s+=T(60,168,lab,30,{w:500,fill:'#9aa3ad'})+T(60,272,st.name,fit(st.name,108,max,700),{w:700,fill:'#ffffff'});
  if(o.sub&&st.sub)s+=T(60,326,st.sub,fit(st.sub,40,max,500),{w:500,fill:'#9aa3ad'});
- if(xf.length){const x0=W-40-colW+20;s+=T(x0,160,'Change here for',22,{w:500,fill:'#9aa3ad'});
-  xf.slice(0,4).forEach((it,k)=>{const y=200+k*52,bb=item(it,x0,y,40);s+=bb.s;if(it.line)s+=T(x0+bb.w+14,y+9,it.line.name,fit(it.line.name,26,colW-bb.w-40,600),{w:600,fill:'#ffffff'})})}
+ if(xf.any){const x0=W-40-colW+20;let y=180;s+=T(x0,156,'Change here for',22,{w:500,fill:'#9aa3ad'});
+  for(const l of xf.lines){if(y>330)break;const bb=badge(l,x0,y+19,38);s+=bb.s+T(x0+bb.w+14,y+28,l.name,fit(l.name,26,colW-bb.w-40,600),{w:600,fill:'#ffffff'});y+=50}
+  for(const g of xf.groups){if(y>330)break;const f=flow({lines:[],groups:[g]},{x:x0,y,h:38,maxW:colW-30,c:sc});s+=f.s;y+=f.h+12}}
  if(o.door!=='none'){const lf=o.door==='left',tx=`Doors open on the ${o.door}`;s+=arrow(lf?82:W-82,376,36,lf?180:0,'#f2c200')+T(lf?112:W-112,385,tx,24,{w:600,fill:'#f2c200',a:lf?'start':'end'})}
  const j0=Math.max(0,Math.min(c-1,n-6)),j1=Math.min(n-1,j0+5),cnt=j1-j0,x0=90,x1=W-90,ty=440,X=j=>cnt?x0+(j-j0)*(x1-x0)/cnt:W/2;
  if(cnt){const xc=X(Math.max(j0,Math.min(c,j1)));s+=`<line x1="${x0}" y1="${ty}" x2="${r(xc)}" y2="${ty}" stroke="#3a3f46" stroke-width="8"/><line x1="${r(xc)}" y1="${ty}" x2="${x1}" y2="${ty}" stroke="${L.color}" stroke-width="8"/>`}
  if(j0>0)s+=T(x0-40,ty+7,'…',24,{fill:'#6b727a',a:'middle'});
  if(j1<n-1)s+=`<polygon points="${x1+14},${ty-12} ${x1+34},${ty} ${x1+14},${ty+12}" fill="${L.color}"/>`;
- for(let j=j0;j<=j1;j++){const x=X(j),cur=j===c,p=j<c,sp=cnt?(x1-x0)/cnt-10:400;
-  s+=`<g data-st="${esc(arr[j].id)}">`+hit(x-sp/2,ty-24,sp,90)+(cur?`<circle cx="${r(x)}" cy="${ty}" r="15" fill="${L.color}" stroke="#ffffff" stroke-width="4"/>`:`<circle cx="${r(x)}" cy="${ty}" r="9" fill="#0d0f12" stroke="${p?'#3a3f46':L.color}" stroke-width="5"/>`)+T(x,ty+52,arr[j].name,fit(arr[j].name,20,sp,cur?700:500),{w:cur?700:500,fill:cur?'#ffffff':p?'#5b626a':'#c9ced4',a:'middle'})+'</g>'}
+ for(let j=j0;j<=j1;j++){const x=X(j),cur=j===c,p=j<c,sp=cnt?(x1-x0)/cnt-10:400,ax=xfers(arr[j],L).any;
+  s+=`<g data-st="${esc(arr[j].id)}">`+hit(x-sp/2,ty-24,sp,90)+(cur?`<circle cx="${r(x)}" cy="${ty}" r="15" fill="${L.color}" stroke="#ffffff" stroke-width="4"/>`:`<circle cx="${r(x)}" cy="${ty}" r="${ax?12:9}" fill="#0d0f12" stroke="${p?'#3a3f46':ax?'#ffffff':L.color}" stroke-width="5"/>`)+T(x,ty+52,arr[j].name,fit(arr[j].name,20,sp,cur?700:500),{w:cur?700:500,fill:cur?'#ffffff':p?'#5b626a':'#c9ced4',a:'middle'})+'</g>'}
  return{W,H,s};
 }
 function signVertical(){
- const{L,arr,c,term}=route(),t=th(),o=S.opt,n=arr.length,rowH=o.sub&&arr.some(s=>s.sub)?78:60,hd=160,W=620,H=hd+30+n*rowH+24,oc=onC(L.color),tx=o.codes?118:70;
+ const{L,arr,c,term}=route(),t=th(),o=S.opt,n=arr.length,rowH=o.sub&&arr.some(s=>s.sub)?78:60,hd=160,W=660,oc=onC(L.color),tx=o.codes?118:70,fo={h:28,maxW:250,a:'end'};
+ const rows=arr.map(st=>{const xf=xfers(st,L);return{xf,fh:flow(xf,{...fo,x:0,y:0}).h}});
+ let yy=hd+30;rows.forEach(rw=>{rw.rh=Math.max(rowH,rw.fh+16);rw.cy=yy+rw.rh/2;yy+=rw.rh});
+ const H=Math.round(yy+24),cy=i=>rows[i].cy,pc=o.grey?t.muted:L.color;
  let s=`<rect width="${W}" height="${H}" fill="${t.bg}"/><rect width="${W}" height="${hd}" fill="${L.color}"/>`;
  const b=badge(L,36,56,52,{inv:true});s+=b.s+T(36+b.w+16,66,L.name,30,{w:700,fill:oc});
  s+=T(36,110,c<n-1?'Towards':'Terminus',18,{w:500,fill:oc,op:.85});if(c<n-1)s+=T(36,142,term.name,fit(term.name,32,W-72,700),{w:700,fill:oc});
- const cy=i=>hd+30+i*rowH+rowH/2,pc=o.grey?t.muted:L.color;
- if(c>0)s+=`<line x1="${tx}" y1="${cy(0)}" x2="${tx}" y2="${cy(c)}" stroke="${pc}" stroke-width="14" stroke-linecap="round"/>`;
- if(c<n-1)s+=`<line x1="${tx}" y1="${cy(c)}" x2="${tx}" y2="${cy(n-1)}" stroke="${L.color}" stroke-width="14" stroke-linecap="round"/>`;
+ if(c>0)s+=`<line x1="${tx}" y1="${r(cy(0))}" x2="${tx}" y2="${r(cy(c))}" stroke="${pc}" stroke-width="14" stroke-linecap="round"/>`;
+ if(c<n-1)s+=`<line x1="${tx}" y1="${r(cy(c))}" x2="${tx}" y2="${r(cy(n-1))}" stroke="${L.color}" stroke-width="14" stroke-linecap="round"/>`;
  arr.forEach((st,i)=>{
-  const y=cy(i),p=i<c&&o.grey,cur=i===c,dim=p||st.closed,col=dim?t.muted:L.color,xf=xfers(st,L),xr=xrow(xf,W-28,y,28,'end',dim?.4:null);
-  const sub=o.sub&&st.sub,max=W-tx-46-xr.w-28,fs=fit(st.name,cur?30:27,max,cur?700:600);
-  let g=`<g data-st="${esc(st.id)}">`+hit(0,y-rowH/2,W,rowH)+dot(tx,y,st,cur,xf.some(q=>q.line),col,t);
+  const{xf,fh,rh}=rows[i],y=cy(i),p=i<c&&o.grey,cur=i===c,dim=p||st.closed,col=dim?t.muted:L.color,fl=flow(xf,{...fo,x:W-28,y:y-fh/2,op:dim?.4:null});
+  const sub=o.sub&&st.sub,max=W-tx-46-fl.w-28,fs=fit(st.name,cur?30:27,max,cur?700:600);
+  let g=`<g data-st="${esc(st.id)}">`+hit(0,y-rh/2,W,rh)+dot(tx,y,st,cur,xf.any,col,t);
   if(o.codes){const cd=code(st,L);if(cd)g+=T(44,y+6,cd,16,{w:700,fill:dim?t.muted:t.soft,a:'middle'})}
   g+=T(tx+36,sub?y-2:y+9,st.name,fs,{w:cur?700:600,fill:dim?t.muted:t.ink});
   if(sub)g+=T(tx+36,y+22,st.sub,fit(st.sub,17,max,500),{w:500,fill:dim?t.muted:t.soft});
-  s+=g+xr.s+'</g>';
+  s+=g+fl.s+'</g>';
  });
  return{W,H,s};
 }
 function signWay(){
- const{L,arr,c,term,orig}=route(),o=S.opt,st=arr[c],dark=o.theme==='dark',bg=dark?'#111315':'#ffffff',ink=dark?'#ffffff':'#141414',soft=dark?'#a2a8b0':'#62676e';
- const rows=[];
+ const{L,arr,c,term,orig}=route(),o=S.opt,st=arr[c],dark=o.theme==='dark',bg=dark?'#111315':'#ffffff',ink=dark?'#ffffff':'#141414',soft=dark?'#a2a8b0':'#62676e',wc={tile:ink,glyph:bg};
+ const rows=[],xf=xfers(st,L);
  if(c<arr.length-1)rows.push({k:'fwd',d:2,line:L,to:term.name});
  if(c>0)rows.push({k:'back',d:6,line:L,to:orig.name});
- xfers(st,L).forEach(it=>{if(it.line){const ss=it.line.stations;rows.push({k:'x'+it.line.id,d:0,line:it.line,to:`${ss[0].name} / ${ss[ss.length-1].name}`})}else rows.push({k:'e'+it.ext,d:0,ext:it.ext})});
+ xf.lines.forEach(l=>{const ss=l.stations;rows.push({k:'x'+l.id,d:0,line:l,to:`${ss[0].name} / ${ss[ss.length-1].name}`})});
+ xf.groups.forEach(g=>rows.push({k:'g'+g.mode+g.color,d:0,grp:g}));
  rows.push({k:'exit',d:4,exit:true});
- const W=1200,rh=120,H=rows.length*rh;
- let s=`<rect width="${W}" height="${H}" fill="${bg}"/>`;
+ const W=1200,x=176;
+ rows.forEach(rw=>{rw.f=rw.grp?flow({lines:[],groups:[rw.grp]},{x,y:0,h:62,maxW:W-x-240,c:wc}):null;rw.rh=rw.f?Math.max(120,rw.f.h+50):120});
+ const H=rows.reduce((a,b)=>a+b.rh,0);
+ let s=`<rect width="${W}" height="${H}" fill="${bg}"/>`,y0=0;
  rows.forEach((rw,i)=>{
-  const cy=i*rh+rh/2,d=o.arrows[rw.k]??rw.d;
-  if(i)s+=`<line x1="30" y1="${i*rh}" x2="${W-30}" y2="${i*rh}" stroke="${dark?'#2c2f34':'#dcdde0'}" stroke-width="2"/>`;
+  const cy=y0+rw.rh/2,d=o.arrows[rw.k]??rw.d;
+  if(i)s+=`<line x1="30" y1="${y0}" x2="${W-30}" y2="${y0}" stroke="${dark?'#2c2f34':'#dcdde0'}" stroke-width="2"/>`;
   s+=`<g data-arrow="${esc(rw.k)}">`+hit(30,cy-50,110,100)+arrow(86,cy,76,DIRS[d],ink)+'</g>';
-  const x=176;
   if(rw.line){const b=badge(rw.line,x,cy,70);const tx=x+b.w+24,mx=W-tx-40;s+=b.s+T(tx,cy-6,rw.line.name,fit(rw.line.name,40,mx,700),{w:700,fill:ink})+T(tx,cy+32,`towards ${rw.to}`,fit(`towards ${rw.to}`,26,mx,500),{w:500,fill:soft})}
-  else if(rw.ext){const b=extb(rw.ext,x,cy,62);s+=b.s+T(x+b.w+24,cy+11,'Change here',30,{w:500,fill:soft})}
+  else if(rw.grp){const f=flow({lines:[],groups:[rw.grp]},{x,y:cy-rw.f.h/2,h:62,maxW:W-x-240,c:wc});s+=f.s+T(x+f.w+24,cy+12,MODES[rw.grp.mode].n,34,{w:600,fill:soft})}
   else{const w=126;s+=`<rect x="${x}" y="${cy-35}" width="${w}" height="70" rx="8" fill="#f2c200"/>`+T(x+w/2,cy+13,'Exit',38,{w:700,fill:'#111111',a:'middle'})+T(x+w+24,cy+11,o.exit,fit(o.exit,32,W-x-w-64,600),{w:600,fill:ink})}
+  y0+=rw.rh;
  });
  return{W,H,s};
 }
-const DRAW={strip:signStrip,board:signBoard,platform:signPlatform,screen:signScreen,vertical:signVertical,way:signWay};
+function signOverview(){
+ const t=th(),o=S.opt,W=1240,all=o.ovAll,lines=all?S.lines:[line()],used=new Set();
+ let nameW=220;lines.forEach(l=>l.stations.forEach(s=>{nameW=Math.max(nameW,tw(s.name,26,600)+20,o.sub&&s.sub?tw(s.sub,17,500)+20:0)}));nameW=Math.min(nameW,400);
+ const tx=o.codes?118:64,nx=tx+38,xc=nx+nameW+20,maxW=W-xc-40,fo={h:28,maxW,a:'start'};
+ let s='',y=0;
+ if(all){const nSt=new Set(S.lines.flatMap(l=>l.stations.map(x=>norm(x.name)))).size;s+=T(48,72,S.name,fit(S.name,46,W-96,700),{w:700})+T(48,108,`Network overview: ${S.lines.length} ${S.lines.length===1?'line':'lines'}, ${nSt} stations`,20,{w:500,fill:t.soft});y=140}
+ for(const L of lines){
+  const oc=onC(L.color),ss=L.stations,hd=84;
+  s+=`<rect y="${y}" width="${W}" height="${hd}" fill="${L.color}"/>`;const b=badge(L,40,y+hd/2,52,{inv:true});
+  s+=b.s+T(40+b.w+16,y+hd/2+10,L.name,30,{w:700,fill:oc});
+  const ends=`${ss[0].name}  to  ${ss[ss.length-1].name}`;s+=T(W-40,y+38,ends,fit(ends,24,W/2-60,700),{w:700,fill:oc,a:'end'})+T(W-40,y+64,`${ss.length} stations`,17,{w:500,fill:oc,op:.85,a:'end'});
+  y+=hd;s+=T(nx,y+34,'Station',16,{w:600,fill:t.soft})+T(xc,y+34,'Transfers',16,{w:600,fill:t.soft});y+=48;
+  const rows=ss.map(st=>{const xf=xfers(st,L);xf.groups.forEach(g=>used.add(g.mode));const fh=flow(xf,{...fo,x:0,y:0}).h;return{st,xf,fh,rh:Math.max(o.sub&&st.sub?68:54,fh+16)}});
+  let yy=y;rows.forEach(rw=>{rw.cy=yy+rw.rh/2;yy+=rw.rh});
+  if(rows.length>1)s+=`<line x1="${tx}" y1="${r(rows[0].cy)}" x2="${tx}" y2="${r(rows[rows.length-1].cy)}" stroke="${L.color}" stroke-width="12" stroke-linecap="round"/>`;
+  rows.forEach(({st,xf,fh,rh,cy},i)=>{
+   const cur=L.id===S.sel.line&&st.id===S.sel.cur,dim=st.closed;
+   let g=`<g data-ov="${esc(L.id)}" data-st="${esc(st.id)}">`+(cur?`<rect x="0" y="${r(cy-rh/2)}" width="${W}" height="${r(rh)}" fill="${L.color}" opacity="0.1"/>`:hit(0,cy-rh/2,W,rh));
+   if(i)g+=`<line x1="${nx}" y1="${r(cy-rh/2)}" x2="${W-40}" y2="${r(cy-rh/2)}" stroke="${t.rule}" stroke-width="1.5"/>`;
+   g+=dot(tx,cy,st,false,xf.any,dim?t.muted:L.color,t);
+   if(o.codes){const cd=code({...st,i:L.stations.indexOf(st)},L);if(cd)g+=T(44,cy+6,cd,16,{w:700,fill:t.soft,a:'middle'})}
+   const sub=o.sub&&st.sub;g+=T(nx,sub?cy-3:cy+9,st.name,fit(st.name,26,nameW-10,cur?700:600),{w:cur?700:600,fill:dim?t.muted:t.ink});
+   if(sub)g+=T(nx,cy+21,st.sub,fit(st.sub,17,nameW-10,500),{w:500,fill:t.soft});
+   if(xf.any)g+=flow(xf,{...fo,x:xc,y:cy-fh/2,op:dim?.4:null}).s;else g+=T(xc,cy+6,'None',16,{w:500,fill:t.muted});
+   s+=g+'</g>';
+  });
+  y=yy+36;
+ }
+ if(used.size){let lx=48;s+=`<line x1="40" y1="${y-12}" x2="${W-40}" y2="${y-12}" stroke="${t.rule}" stroke-width="2"/>`;
+  for(const m of Object.keys(MODES))if(used.has(m)){s+=pict(m,lx,y+24,30,tileC())+T(lx+40,y+31,MODES[m].n,18,{w:500,fill:t.soft});lx+=40+tw(MODES[m].n,18,500)+36}
+  y+=60}
+ const H=Math.round(y+12);
+ return{W,H,s:`<rect width="${W}" height="${H}" fill="${t.bg}"/>`+s};
+}
+const DRAW={strip:signStrip,board:signBoard,platform:signPlatform,screen:signScreen,vertical:signVertical,way:signWay,overview:signOverview};
 function build(){const d=DRAW[S.sign]();return{...d,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(d.W)}" height="${Math.round(d.H)}" viewBox="0 0 ${Math.round(d.W)} ${Math.round(d.H)}">${d.s}</svg>`}}
 
 /* ---------- rendering the UI ---------- */
@@ -411,14 +495,14 @@ function renderLineEd(){
 function renderStations(){
  const L=line();
  $('stSec').innerHTML=`<h2>Stations <small>${L.stations.length} on ${esc(L.name)}</small></h2><div class="stl">${L.stations.map((s,i)=>{
-  const on=s.id===S.sel.cur,cd=s.code||(S.opt.autoCodes?(L.prefix||'')+String(i+1).padStart(2,'0'):String(i+1)),x=xfers({...s},L).filter(q=>q.line);
+  const on=s.id===S.sel.cur,cd=s.code||(S.opt.autoCodes?(L.prefix||'')+String(i+1).padStart(2,'0'):String(i+1)),x=xfers(s,L);
   return `<div class="st ${on?'on':''} ${s.closed?'closed':''}"><button class="pin" style="--c:${L.color}" data-act="setcur" data-id="${esc(s.id)}" title="Make this the current station" aria-label="Set ${esc(s.name)} as current station">${esc(cd)}</button>
-  <div class="f"><input class="nm" data-f="st.name" data-id="${esc(s.id)}" value="${esc(s.name)}" aria-label="Station name"><input class="sb" data-f="st.sub" data-id="${esc(s.id)}" value="${esc(s.sub)}" placeholder="Secondary name" aria-label="Secondary name">${x.length?`<span class="hint" style="margin:0 6px">Interchange: ${x.map(q=>esc(q.line.name)).join(', ')}</span>`:''}</div>
-  <div class="ops"><button data-act="stup" data-id="${esc(s.id)}" aria-label="Move up" title="Move up">&uarr;</button><button data-act="stdown" data-id="${esc(s.id)}" aria-label="Move down" title="Move down">&darr;</button><button data-act="more" data-id="${esc(s.id)}" aria-label="More options" title="More options" aria-expanded="${openMore.has(s.id)}">&middot;&middot;&middot;</button><button data-act="stdel" data-id="${esc(s.id)}" aria-label="Delete station" title="Delete">&times;</button></div>
-  ${openMore.has(s.id)?`<div class="more"><div><label>Code override</label><input class="in" data-f="st.code" data-id="${esc(s.id)}" value="${esc(s.code)}" placeholder="${esc(cd)}"></div><div><label>Other connections</label><input class="in" data-f="st.extra" data-id="${esc(s.id)}" value="${esc(s.extra)}" placeholder="Ferry, Airport Express"></div><label class="ck"><input type="checkbox" data-f="st.closed" data-id="${esc(s.id)}"${s.closed?' checked':''}> Closed / not in service</label><button class="btn sm" data-act="stins" data-id="${esc(s.id)}">+ Insert station after</button></div>`:''}</div>`}).join('')}</div>
+  <div class="f"><input class="nm" data-f="st.name" data-id="${esc(s.id)}" value="${esc(s.name)}" aria-label="Station name"><input class="sb" data-f="st.sub" data-id="${esc(s.id)}" value="${esc(s.sub)}" placeholder="Secondary name" aria-label="Secondary name">${x.any?`<span class="hint" style="margin:0 6px">Transfers: ${esc(xsum(x))}</span>`:''}</div>
+  <div class="ops"><button data-act="stup" data-id="${esc(s.id)}" aria-label="Move up" title="Move up">&uarr;</button><button data-act="stdown" data-id="${esc(s.id)}" aria-label="Move down" title="Move down">&darr;</button><button data-act="more" data-id="${esc(s.id)}" aria-label="Transfers and more" title="Transfers and more" aria-expanded="${openMore.has(s.id)}">&middot;&middot;&middot;</button><button data-act="stdel" data-id="${esc(s.id)}" aria-label="Delete station" title="Delete">&times;</button></div>
+  ${openMore.has(s.id)?`<div class="more"><div class="xfed"><label>Transfers at ${esc(s.name)}</label>${(s.xf||[]).map((g,gi)=>`<div class="xfrow"><select class="in" aria-label="Mode" data-f="xf.mode" data-id="${esc(s.id)}" data-gi="${gi}">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${g.mode===k?' selected':''}>${m.n}</option>`).join('')}</select><input class="in" aria-label="Line numbers" data-f="xf.lines" data-id="${esc(s.id)}" data-gi="${gi}" value="${esc(g.lines)}" placeholder="47, 48, 49"><input type="color" aria-label="Badge colour" data-f="xf.color" data-id="${esc(s.id)}" data-gi="${gi}" value="${g.color}"><button class="btn sm" data-act="xfdel" data-id="${esc(s.id)}" data-gi="${gi}" aria-label="Remove transfer">&times;</button></div>`).join('')}<button class="btn sm" data-act="xfadd" data-id="${esc(s.id)}">+ Add transfer</button><p class="hint">Separate line numbers with commas. Shared by every line that stops at a station with this name.</p></div><div><label>Code override</label><input class="in" data-f="st.code" data-id="${esc(s.id)}" value="${esc(s.code)}" placeholder="${esc(cd)}"></div><label class="ck"><input type="checkbox" data-f="st.closed" data-id="${esc(s.id)}"${s.closed?' checked':''}> Closed / not in service</label><button class="btn sm" data-act="stins" data-id="${esc(s.id)}">+ Insert station after</button></div>`:''}</div>`}).join('')}</div>
  <label for="bulk">Add stations, one per line (use "Name | Secondary name")</label><textarea class="in" id="bulk" placeholder="Harbour Bridge&#10;Old Town | Historic Quarter"></textarea>
  <div class="btns" style="margin-top:6px"><button class="btn sm pri" data-act="bulkadd">Add to end</button><button class="btn sm" data-act="bulkrep">Replace all</button></div>
- <p class="hint">Stations with the same name on two lines become interchanges automatically.</p>`;
+ <p class="hint">Stations with the same name on two lines become interchanges automatically. Open &middot;&middot;&middot; on a station to add metro, tram, bus, rail, ferry or airport transfers.</p>`;
 }
 function sel(f,v,opts){return `<select class="in" id="o_${f}" data-f="opt.${f}">${opts.map(([k,n])=>`<option value="${k}"${String(v)===String(k)?' selected':''}>${n}</option>`).join('')}</select>`}
 function ck(f,label){return `<label class="ck"><input type="checkbox" id="o_${f}" data-f="opt.${f}"${S.opt[f]?' checked':''}> ${label}</label>`}
@@ -429,6 +513,7 @@ function renderOpts(){
  if(S.sign==='platform')a=`<div><label for="o_platform">Platform number</label><input class="in" id="o_platform" data-f="opt.platform" maxlength="4" value="${esc(o.platform)}"></div><div><label for="o_nextN">Stops listed (${o.nextN})</label><input type="range" id="o_nextN" data-f="opt.nextN" data-rr="1" min="2" max="14" value="${o.nextN}"></div>`;
  if(S.sign==='screen')a=`<div><label for="o_status">Announcement</label>${sel('status',o.status,[['next','Next station'],['arrive','Now arriving at'],['at','This station is']])}</div><div><label for="o_door">Doors</label>${sel('door',o.door,[['left','Open on the left'],['right','Open on the right'],['none','Hide']])}</div>`;
  if(S.sign==='vertical')a=ck('grey','Grey out passed stations');
+ if(S.sign==='overview')a=`<div><label for="o_ovAll">Show</label>${sel('ovAll',o.ovAll?'1':'',[['','This line'],['1','Whole network']])}</div><p class="hint" style="grid-column:1/-1">Lists every station in stored order with all its transfers. Click a row to make it the current station.</p>`;
  if(S.sign==='way')a=`<div style="grid-column:1/-1"><label for="o_exit">Exit text</label><input class="in" id="o_exit" data-f="opt.exit" value="${esc(o.exit)}"></div><p class="hint" style="grid-column:1/-1">Click an arrow on the sign to turn it 45&deg;. <button class="btn sm" data-act="resetarrows">Reset arrows</button></p>`;
  $('opts').innerHTML=`<div><h3>${SIGNS.find(s=>s.id===S.sign).name} settings</h3><div class="g">${a}</div></div>
  <div><h3>Style</h3><div class="g"><div><label for="o_theme">Sign colours</label>${sel('theme',o.theme,[['light','Light'],['dark','Dark']])}</div>
@@ -569,7 +654,7 @@ async function doAll(){
 function findSt(id){const L=line();return L.stations.find(s=>s.id===id)}
 function step(d){const{arr,c}=route();const n=Math.max(0,Math.min(arr.length-1,c+d));S.sel.cur=arr[n].id;renderTools();renderStations();renderSign();commit()}
 function selectLine(id){const cur=findSt(S.sel.cur);S.sel.line=id;const L=line();const m=cur&&L.stations.find(s=>norm(s.name)===norm(cur.name));S.sel.cur=(m||L.stations[0]).id;openMore.clear()}
-function parseBulk(txt){return txt.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const[n,sub='']=x.split('|').map(y=>y.trim());return{id:uid(),name:n,sub,code:'',extra:'',closed:false}})}
+function parseBulk(txt){return txt.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const[n,sub='']=x.split('|').map(y=>y.trim());return{id:uid(),name:n,sub,code:'',xf:[],closed:false}})}
 const ACT={
  undo,redo,close:closeDlg,
  png:exportPng,allmenu:allMenu,doall:doAll,svg:exportSvg,copysvg:()=>copy(svgFile(),'SVG'),
@@ -579,7 +664,7 @@ const ACT={
  zoom:()=>{zoom=zoom==='fit'?'act':'fit';renderTools();renderSign()},
  setcur:b=>{S.sel.cur=b.dataset.id;renderTools();renderStations();renderSign();commit()},
  selline:b=>{selectLine(b.dataset.id);renderAll();commit()},
- addline:()=>{const used=S.lines.map(l=>l.color),c=SWATCH.find(x=>!used.includes(x))||'#7b8790',n=S.lines.length+1,l={id:uid(),name:`Line ${n}`,short:String(n),prefix:'L'+n,color:c,stations:['Station A','Station B','Station C'].map(x=>({id:uid(),name:x,sub:'',code:'',extra:'',closed:false}))};S.lines.push(l);S.sel.line=l.id;S.sel.cur=l.stations[0].id;renderAll();commit();$('lnName')?.select()},
+ addline:()=>{const used=S.lines.map(l=>l.color),c=SWATCH.find(x=>!used.includes(x))||'#7b8790',n=S.lines.length+1,l={id:uid(),name:`Line ${n}`,short:String(n),prefix:'L'+n,color:c,stations:['Station A','Station B','Station C'].map(x=>({id:uid(),name:x,sub:'',code:'',xf:[],closed:false}))};S.lines.push(l);S.sel.line=l.id;S.sel.cur=l.stations[0].id;renderAll();commit();$('lnName')?.select()},
  dupline:()=>{const L=line(),c=JSON.parse(JSON.stringify(L));c.id=uid();c.name=L.name+' copy';c.stations.forEach(s=>s.id=uid());S.lines.splice(S.lines.indexOf(L)+1,0,c);S.sel.line=c.id;S.sel.cur=c.stations[0].id;renderAll();commit()},
  delline:()=>{if(S.lines.length<2)return toast('A network needs at least one line.');const L=line();S.lines=S.lines.filter(l=>l!==L);S.sel.line=S.lines[0].id;S.sel.cur=S.lines[0].stations[0].id;renderAll();commit();toast(`Deleted ${L.name}`,true)},
  revline:()=>{line().stations.reverse();renderStations();renderTools();renderSign();commit()},
@@ -587,9 +672,11 @@ const ACT={
  stup:b=>mv(b.dataset.id,-1),stdown:b=>mv(b.dataset.id,1),
  more:b=>{const id=b.dataset.id;openMore.has(id)?openMore.delete(id):openMore.add(id);renderStations()},
  stdel:b=>{const L=line();if(L.stations.length<2)return toast('A line needs at least one station.');const s=findSt(b.dataset.id);L.stations=L.stations.filter(x=>x!==s);if(S.sel.cur===s.id)S.sel.cur=L.stations[0].id;renderStations();renderLines();renderTools();renderSign();commit();toast(`Deleted ${s.name}`,true)},
- stins:b=>{const L=line(),i=L.stations.findIndex(s=>s.id===b.dataset.id),s={id:uid(),name:'New Station',sub:'',code:'',extra:'',closed:false};L.stations.splice(i+1,0,s);renderStations();renderLines();renderTools();renderSign();commit();document.querySelector(`.st input[data-id="${s.id}"]`)?.select()},
+ stins:b=>{const L=line(),i=L.stations.findIndex(s=>s.id===b.dataset.id),s={id:uid(),name:'New Station',sub:'',code:'',xf:[],closed:false};L.stations.splice(i+1,0,s);renderStations();renderLines();renderTools();renderSign();commit();document.querySelector(`.st input[data-id="${s.id}"]`)?.select()},
  bulkadd:()=>{const a=parseBulk($('bulk').value);if(!a.length)return toast('Type at least one station name.');line().stations.push(...a);renderAll();commit();toast(`Added ${a.length} ${a.length===1?'station':'stations'}`)},
  bulkrep:()=>{const a=parseBulk($('bulk').value);if(!a.length)return toast('Type at least one station name.');line().stations=a;S.sel.cur=a[0].id;renderAll();commit();toast('Stations replaced',true)},
+ xfadd:b=>{const s=findSt(b.dataset.id);s.xf=s.xf||[];s.xf.push({mode:'bus',lines:'',color:MODES.bus.c});renderStations();commit();document.querySelector(`input[data-f="xf.lines"][data-id="${s.id}"][data-gi="${s.xf.length-1}"]`)?.focus()},
+ xfdel:b=>{const s=findSt(b.dataset.id);s.xf.splice(+b.dataset.gi,1);renderStations();renderSign();commit()},
  resetarrows:()=>{S.opt.arrows={};renderSign();commit()},
  new:()=>newProject(blank(),'New network started'),
  sample:()=>newProject(sample(),'Sample network loaded'),
@@ -610,7 +697,7 @@ document.addEventListener('click',e=>{
   if(ln&&ln.dataset.line!==S.sel.line){const at=sn&&findSt(sn.dataset.st);if(at)S.sel.cur=at.id;selectLine(ln.dataset.line);renderAll();commit();return}
   if(ar){const k=ar.dataset.arrow,{arr,c,L}=route();const def={fwd:2,back:6,exit:4}[k]??0;S.opt.arrows[k]=((S.opt.arrows[k]??def)+1)%8;renderSign();commit();return}
   if(sp)return step(+sp.dataset.step);
-  if(sn){S.sel.cur=sn.dataset.st;renderTools();renderStations();renderSign();commit();return}
+  if(sn){if(sn.dataset.ov&&sn.dataset.ov!==S.sel.line){S.sel.line=sn.dataset.ov;S.sel.cur=sn.dataset.st;renderAll();commit();return}S.sel.cur=sn.dataset.st;renderTools();renderStations();renderSign();commit();return}
  }
  const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act]){e.preventDefault();ACT[b.dataset.act](b)}
 });
@@ -619,7 +706,8 @@ function applyField(el){
  if(sc==='proj')S.name=v;
  else if(sc==='line'){line()[k]=v}
  else if(sc==='st'){const s=findSt(el.dataset.id);if(s)s[k]=v}
- else if(sc==='opt'){if(k==='scale')v=+v;S.opt[k]=v}
+ else if(sc==='xf'){const s=findSt(el.dataset.id),g=s&&s.xf[+el.dataset.gi];if(g){if(k==='mode'&&g.color===MODES[g.mode]?.c)g.color=MODES[v].c;g[k]=v}}
+ else if(sc==='opt'){if(k==='scale')v=+v;if(k==='ovAll')v=!!v;S.opt[k]=v}
 }
 document.addEventListener('input',e=>{
  const el=e.target.closest('[data-f]');if(!el)return;applyField(el);
@@ -638,6 +726,7 @@ document.addEventListener('change',e=>{
  if(sc==='opt'&&k==='font')loadFont();
  if(sc==='opt'&&['autoCodes','codes','sub'].includes(k))renderStations();
  if(sc==='st'&&(k==='name'||k==='closed'||k==='code'))renderStations();
+ if(sc==='xf')renderStations();
  if(sc==='line'&&k==='color'){renderLineEd()}
  if(sc==='line'&&k==='prefix')renderStations();
  renderSign();commit();
