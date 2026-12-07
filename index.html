@@ -245,16 +245,22 @@ const tileC=()=>{const t=th();return{tile:t.ink,glyph:t.bg}};
 function pict(mode,x,cy,h,c){return `<g transform="translate(${r(x)} ${r(cy-h/2)}) scale(${Math.round(h/24*1000)/1000})"><rect width="24" height="24" rx="5" fill="${c.tile}"/>${(GLY[mode]||GLY.other)(c.glyph,c.tile)}</g>`}
 const chipW=(lb,h)=>Math.max(h,tw(lb,h*.56,700)+h*.5);
 function chip(lb,color,x,cy,h){const w=chipW(lb,h),fs=h*.56;return `<rect x="${r(x)}" y="${r(cy-h/2)}" width="${r(w)}" height="${r(h)}" rx="${r(h*.22)}" fill="${color}"/>`+T(x+w/2,cy+fs*.36,lb,fs,{w:700,fill:onC(color),a:'middle'})}
-function tokens(xf,h,c){
+function blob(g,h,maxW){
+ const txt=g.labels.join(', '),fg=onC(g.color),pad=h*.3,ic=h*.82;let fs=h*.56,tw0=tw(txt,fs,700);
+ const room=maxW-(pad+ic+h*.18+pad);if(tw0>room&&room>0){fs=Math.max(h*.34,fs*room/tw0);tw0=tw(txt,fs,700)}
+ const w=pad+ic+h*.18+tw0+pad;
+ return{w,d:(x,cy)=>`<rect x="${r(x)}" y="${r(cy-h/2)}" width="${r(w)}" height="${r(h)}" rx="${r(h*.24)}" fill="${g.color}"/><g transform="translate(${r(x+pad*.7)} ${r(cy-ic/2)}) scale(${Math.round(ic/24*1000)/1000})">${(GLY[g.mode]||GLY.other)(fg,g.color)}</g>`+T(x+pad+ic+h*.18,cy+fs*.36,txt,fs,{w:700,fill:fg})};
+}
+function tokens(xf,h,c,maxW=1e9){
  const out=[];
  xf.lines.forEach((l,i)=>out.push({w:badge(l,0,0,h).w,brk:i===0,d:(x,cy)=>badge(l,x,cy,h).s}));
- xf.groups.forEach(g=>{out.push({w:h,brk:true,icon:true,d:(x,cy)=>pict(g.mode,x,cy,h,c)});g.labels.forEach(lb=>out.push({w:chipW(lb,h),d:(x,cy)=>chip(lb,g.color,x,cy,h)}))});
+ xf.groups.forEach(g=>{const b=blob(g,h,maxW);out.push({w:b.w,brk:true,d:b.d})});
  return out;
 }
 function flow(xf,o){
  const{x,y,h,maxW=1e9,a='start',brk=false,op,c=tileC()}=o,gap=Math.max(3,h*.16),gg=brk?gap:h*.55,lh=h+Math.max(4,h*.22),rows=[];let cur=[];
  const wid=row=>row.reduce((s,t,i)=>s+(i?(t.brk?gg:gap):0)+t.w,0);
- const tk=tokens(xf,h,c);
+ const tk=tokens(xf,h,c,maxW);
  tk.forEach((t,ti)=>{
   let grp=[t];if(t.icon&&!brk)for(let j=ti+1;j<tk.length&&!tk[j].brk;j++)grp.push(tk[j]);
   const fresh=wid(grp)<=maxW&&cur.length&&wid([...cur,...grp])>maxW;
